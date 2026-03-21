@@ -11,6 +11,7 @@ app.use(express.json());
 
 const flightLogsRoutes = require('./routes/flightLogsRoutes');
 const userRoutes = require('./routes/user')
+const briefRoutes = require('./routes/briefRoutes')
 
 app.use((req,res,next) => {
     console.log(req.path,req.method)

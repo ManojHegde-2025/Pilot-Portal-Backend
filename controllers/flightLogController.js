@@ -139,16 +139,19 @@ exports.createFlightLog = async (req,res) => {
         });
         const sheets = google.sheets({ version: 'v4', auth });
 
-        const flightHours = (Number(min) / 60) + (Number(sec) / 3600);
-        const pilotTotalCol = (aircraftCategory === 'Fixed-Wing') ? 'D' : 'I';
-        const pilotTotalFormula = `=N(INDIRECT("${pilotTotalCol}"&(ROW()-1))) + ${flightHours}`;
+        // 3. Convert flight time to a fraction of a day (Google Sheets Time Standard)
+        const flightSeconds = (Number(min) * 60) + Number(sec);
+        const timeFraction = flightSeconds / 86400; // 86400 seconds in a day
 
         // --- SHEET 1: PILOT PORTAL ---
+        const pilotTotalCol = (aircraftCategory === 'Fixed-Wing') ? 'D' : 'I';
+        const pilotTotalFormula = `=N(INDIRECT("${pilotTotalCol}"&(ROW()-1))) + ${timeFraction}`;
+
         const pilotRow = [
             new Date().toLocaleDateString('en-GB'),
             `${min}m ${sec}s`,
             description,
-            pilotTotalFormula
+            pilotTotalFormula // Injects the time fraction formula
         ];
 
         let pilotRange = (aircraftCategory === 'Fixed-Wing') ? `${pilot}!A:D` : `${pilot}!F:I`;
@@ -162,22 +165,21 @@ exports.createFlightLog = async (req,res) => {
 
         // --- SHEET 2: BATTERY CYCLE ---
         const cyclesFormula = `=N(INDIRECT("G"&(ROW()-1))) + 1`;
-        const batteryTotalFormula = `=N(INDIRECT("H"&(ROW()-1))) + ${flightHours}`;
+        const batteryTotalFormula = `=N(INDIRECT("H"&(ROW()-1))) + ${timeFraction}`;
+
         const batteryRow = [
-            new Date().toLocaleDateString('en-GB'), // DATE
-            pilot,                                 // PILOT
-            coPilot,                               // CO-PILOT
-            takeOffVoltage,                        // TAKEOFF VOLTAGE
-            landingVoltage,                        // LANDING VOLTAGE
-            `${min}m ${sec}s`,                     // DURATION
+            new Date().toLocaleDateString('en-GB'), // A: DATE
+            pilot,                                 // B: PILOT
+            coPilot,                               // C: CO-PILOT
+            takeOffVoltage,                        // D: TAKEOFF VOLTAGE
+            landingVoltage,                        // E: LANDING VOLTAGE
+            `${min}m ${sec}s`,                     // F: DURATION
             cyclesFormula,                         // G: CYCLES
             batteryTotalFormula                    // H: TOTAL DURATION
-            // CYCLES and TOTAL DURATION are left blank for manual/formula entry
         ];
 
         await sheets.spreadsheets.values.append({
             spreadsheetId: '1SyibGy6hlygv_m3Vud_QabzQb-LjALQu0O4sRMEBBnY', 
-            // batteryNumber (e.g., AC-B-A01) must match the tab name exactly
             range: `${batteryNumber}!A:H`, 
             valueInputOption: 'USER_ENTERED',
             resource: { values: [batteryRow] },

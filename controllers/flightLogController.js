@@ -134,19 +134,24 @@ exports.createFlightLog = async (req,res) => {
 
         // 2. Google Sheets Authentication
         const auth = new google.auth.GoogleAuth({
-            keyFile: path.join(__dirname, '..', 'google-credentials.json'),
+            keyFile: path.join(__dirname, '..', 'google-credentials.json'), 
             scopes: ['https://www.googleapis.com/auth/spreadsheets'],
         });
         const sheets = google.sheets({ version: 'v4', auth });
+
+        const flightHours = (Number(min) / 60) + (Number(sec) / 3600);
+        const pilotTotalCol = (aircraftCategory === 'Fixed-Wing') ? 'D' : 'I';
+        const pilotTotalFormula = `=N(INDIRECT("${pilotTotalCol}"&(ROW()-1))) + ${flightHours}`;
 
         // --- SHEET 1: PILOT PORTAL ---
         const pilotRow = [
             new Date().toLocaleDateString('en-GB'),
             `${min}m ${sec}s`,
-            description
+            description,
+            pilotTotalFormula
         ];
 
-        let pilotRange = (aircraftCategory === 'Fixed-Wing') ? `${pilot}!A:C` : `${pilot}!F:H`;
+        let pilotRange = (aircraftCategory === 'Fixed-Wing') ? `${pilot}!A:D` : `${pilot}!F:I`;
 
         await sheets.spreadsheets.values.append({
             spreadsheetId: '1qEaQt4Eb45ttjt-qjLUCj6Xg1nFlks_CdQpIWj8qlao', 
@@ -156,6 +161,8 @@ exports.createFlightLog = async (req,res) => {
         });
 
         // --- SHEET 2: BATTERY CYCLE ---
+        const cyclesFormula = `=N(INDIRECT("G"&(ROW()-1))) + 1`;
+        const batteryTotalFormula = `=N(INDIRECT("H"&(ROW()-1))) + ${flightHours}`;
         const batteryRow = [
             new Date().toLocaleDateString('en-GB'), // DATE
             pilot,                                 // PILOT
@@ -163,13 +170,15 @@ exports.createFlightLog = async (req,res) => {
             takeOffVoltage,                        // TAKEOFF VOLTAGE
             landingVoltage,                        // LANDING VOLTAGE
             `${min}m ${sec}s`,                     // DURATION
+            cyclesFormula,                         // G: CYCLES
+            batteryTotalFormula                    // H: TOTAL DURATION
             // CYCLES and TOTAL DURATION are left blank for manual/formula entry
         ];
 
         await sheets.spreadsheets.values.append({
             spreadsheetId: '1SyibGy6hlygv_m3Vud_QabzQb-LjALQu0O4sRMEBBnY', 
             // batteryNumber (e.g., AC-B-A01) must match the tab name exactly
-            range: `${batteryNumber}!A:F`, 
+            range: `${batteryNumber}!A:H`, 
             valueInputOption: 'USER_ENTERED',
             resource: { values: [batteryRow] },
         });

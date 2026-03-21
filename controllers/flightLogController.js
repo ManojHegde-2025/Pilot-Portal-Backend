@@ -134,7 +134,7 @@ exports.createFlightLog = async (req,res) => {
 
         // 2. Google Sheets Authentication
         const auth = new google.auth.GoogleAuth({
-            keyFile: path.join(__dirname, '..', 'Sheets', 'google-credentials.json'), 
+            keyFile: path.join(__dirname, '..', 'google-credentials.json'),
             scopes: ['https://www.googleapis.com/auth/spreadsheets'],
         });
         const sheets = google.sheets({ version: 'v4', auth });

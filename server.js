@@ -23,6 +23,7 @@ app.get('/',(req,res) => {
 
 app.use('/api/flight-logs', flightLogsRoutes)
 app.use('/api/user',userRoutes)
+app.use('/api/brief',briefRoutes)
 
 const PORT = process.env.PORT || 4000;
 

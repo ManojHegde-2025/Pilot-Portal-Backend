@@ -4,6 +4,8 @@ const mongoose = require('mongoose');
 dotenv.config();
 
 const app = express()
+const cors = require('cors');
+app.use(cors()); // This allows Vercel to fetch your data
 
 app.use(express.json());
 

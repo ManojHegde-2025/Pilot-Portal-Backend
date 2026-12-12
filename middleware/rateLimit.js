@@ -1,7 +1,7 @@
 /**
- * Lightweight in-memory fixed-window rate limiter keyed by authenticated user ID + client IP.
+ * Lightweight in-memory fixed-window rate limiter keyed by custom keyGenerator or user ID + client IP.
  */
-function createRateLimiter({ windowMs, max, message }) {
+function createRateLimiter({ windowMs, max, message, keyGenerator }) {
   const buckets = new Map();
 
   const cleanupTimer = setInterval(() => {
@@ -19,9 +19,14 @@ function createRateLimiter({ windowMs, max, message }) {
 
   const middleware = (req, res, next) => {
     const now = Date.now();
-    const userPart = req.user && req.user._id ? String(req.user._id) : 'anon';
     const ipPart = req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
-    const key = `${userPart}:${ipPart}`;
+    let key;
+    if (typeof keyGenerator === 'function') {
+      key = keyGenerator(req, ipPart);
+    } else {
+      const userPart = req.user && req.user._id ? String(req.user._id) : 'anon';
+      key = `${userPart}:${ipPart}`;
+    }
 
     let entry = buckets.get(key);
     if (!entry || entry.resetAt <= now) {

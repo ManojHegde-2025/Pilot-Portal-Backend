@@ -2,17 +2,25 @@ const path = require('path');
 const { google } = require('googleapis');
 const FlightLogs = require('../models/flightLogsModel');
 const mongoose = require('mongoose');
+const { buildFlightLogsQuery } = require('../utils/flightLogFilter');
 
 
-// Get all flight logs
+// Get all flight logs (with optional status, date range, and voltage range filters)
 
 exports.getFlightLogs = async (req, res) => {
     const user_id = req.user._id;
-    const flightLogs = await FlightLogs.find({user_id}).sort({createdAt: -1});
-    if(!flightLogs){
-        return res.status(400).json({error: 'No Flight Logs found'})
+    const { filter, error } = buildFlightLogsQuery(user_id, req.query || {});
+
+    if (error) {
+        return res.status(400).json({ error });
     }
-    res.status(200).json(flightLogs)
+
+    try {
+        const flightLogs = await FlightLogs.find(filter).sort({ createdAt: -1 });
+        res.status(200).json(flightLogs);
+    } catch (err) {
+        res.status(500).json({ error: err.message || 'Failed to fetch flight logs' });
+    }
 }
 
 // Get a Flight Log by its ID

@@ -22,6 +22,17 @@ const userSchema = new Schema({
 
 })
 
+userSchema.statics.validatePasswordStrength = function (password) {
+    if (!password || !Validator.isStrongPassword(password)) {
+        throw Error('Enter a STRONG Password !!!');
+    }
+};
+
+userSchema.statics.hashPassword = async function (password) {
+    const salt = await bcrypt.genSalt(8);
+    return bcrypt.hash(password, salt);
+};
+
 // static signup method note : can't use arrow function here bcz we r using 'this'
 
 userSchema.statics.signup = async function (name,email,password){
@@ -33,16 +44,13 @@ userSchema.statics.signup = async function (name,email,password){
     if(!Validator.isEmail(email)){
        throw Error('Enter a valid email address') 
     }
-    if(!Validator.isStrongPassword(password)){
-        throw Error('Enter a STRONG Password !!!')
-    }
+    this.validatePasswordStrength(password)
 
     if (exists){
         throw Error('Email already Exists')
     }
 
-    const salt = await bcrypt.genSalt(8);
-    const hash = await bcrypt.hash(password, salt); // if we are not using salt then no need to add salt in this line
+    const hash = await this.hashPassword(password);
 
     const user = await this.create({ name, email, password: hash });
     return user;

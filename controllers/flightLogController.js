@@ -3,6 +3,7 @@ const { google } = require('googleapis');
 const FlightLogs = require('../models/flightLogsModel');
 const mongoose = require('mongoose');
 const { buildFlightLogsQuery } = require('../utils/flightLogFilter');
+const { updateSingleCellTotal } = require('../utils/sheetTotals');
 
 
 // Get all flight logs (with optional status, date range, and voltage range filters)
@@ -151,29 +152,37 @@ exports.createFlightLog = async (req,res) => {
         const flightSeconds = (Number(min) * 60) + Number(sec);
         const timeFraction = flightSeconds / 86400; // 86400 seconds in a day
 
+        const pilotSpreadsheetId = '1qEaQt4Eb45ttjt-qjLUCj6Xg1nFlks_CdQpIWj8qlao';
+        const batterySpreadsheetId = '1SyibGy6hlygv_m3Vud_QabzQb-LjALQu0O4sRMEBBnY';
+
         // --- SHEET 1: PILOT PORTAL ---
-        const pilotTotalCol = (aircraftCategory === 'Fixed-Wing') ? 'D' : 'I';
-        const pilotTotalFormula = `=N(INDIRECT("${pilotTotalCol}"&(ROW()-1))) + ${timeFraction}`;
+        const isFixedWing = aircraftCategory === 'Fixed-Wing';
+        const pilotTotalCol = isFixedWing ? 'D' : 'I';
+        const pilotRange = isFixedWing ? `${pilot}!A:C` : `${pilot}!F:H`;
 
         const pilotRow = [
             new Date().toLocaleDateString('en-GB'),
             `${min}m ${sec}s`,
             description,
-            pilotTotalFormula // Injects the time fraction formula
         ];
 
-        let pilotRange = (aircraftCategory === 'Fixed-Wing') ? `${pilot}!A:D` : `${pilot}!F:I`;
-
         await sheets.spreadsheets.values.append({
-            spreadsheetId: '1qEaQt4Eb45ttjt-qjLUCj6Xg1nFlks_CdQpIWj8qlao', 
-            range: pilotRange, 
+            spreadsheetId: pilotSpreadsheetId,
+            range: pilotRange,
             valueInputOption: 'USER_ENTERED',
             resource: { values: [pilotRow] },
         });
 
+        await updateSingleCellTotal(sheets, {
+            spreadsheetId: pilotSpreadsheetId,
+            sheetName: pilot,
+            col: pilotTotalCol,
+            startRow: 4,
+            timeFraction,
+        });
+
         // --- SHEET 2: BATTERY CYCLE ---
         const cyclesFormula = `=N(INDIRECT("G"&(ROW()-1))) + 1`;
-        const batteryTotalFormula = `=N(INDIRECT("H"&(ROW()-1))) + ${timeFraction}`;
 
         const batteryRow = [
             new Date().toLocaleDateString('en-GB'), // A: DATE
@@ -183,14 +192,21 @@ exports.createFlightLog = async (req,res) => {
             landingVoltage,                        // E: LANDING VOLTAGE
             `${min}m ${sec}s`,                     // F: DURATION
             cyclesFormula,                         // G: CYCLES
-            batteryTotalFormula                    // H: TOTAL DURATION
         ];
 
         await sheets.spreadsheets.values.append({
-            spreadsheetId: '1SyibGy6hlygv_m3Vud_QabzQb-LjALQu0O4sRMEBBnY', 
-            range: `${batteryNumber}!A:H`, 
+            spreadsheetId: batterySpreadsheetId,
+            range: `${batteryNumber}!A:G`,
             valueInputOption: 'USER_ENTERED',
             resource: { values: [batteryRow] },
+        });
+
+        await updateSingleCellTotal(sheets, {
+            spreadsheetId: batterySpreadsheetId,
+            sheetName: batteryNumber,
+            col: 'H',
+            startRow: 2,
+            timeFraction,
         });
 
         res.status(200).json(flightLog);

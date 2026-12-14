@@ -43,6 +43,22 @@ function parseSheetTimeFraction(value) {
 }
 
 /**
+ * Formats a day fraction as a zero-padded HH:MM:SS duration string so Google Sheets
+ * (with USER_ENTERED) parses it as a Duration rather than displaying a raw decimal.
+ *
+ * @param {number} dayFraction
+ * @returns {string}
+ */
+function formatDurationString(dayFraction) {
+    const totalSeconds = Math.max(0, Math.round(dayFraction * 86400));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+}
+
+/**
  * Reads the current cumulative total from a sheet's total column (migrating from the
  * last non-empty row if legacy per-row totals exist), adds `timeFraction`, writes the
  * updated total into the single target cell (`${col}${startRow}`), and clears any legacy
@@ -78,13 +94,14 @@ async function updateSingleCellTotal(sheets, { spreadsheetId, sheetName, col, st
     }
 
     const updatedTotal = currentTotal + timeFraction;
+    const formattedTotal = formatDurationString(updatedTotal);
     const targetCell = `${sheetName}!${col}${startRow}`;
 
     await sheets.spreadsheets.values.update({
         spreadsheetId,
         range: targetCell,
         valueInputOption: 'USER_ENTERED',
-        resource: { values: [[updatedTotal]] },
+        resource: { values: [[formattedTotal]] },
     });
 
     if (rows.length > 1) {
@@ -99,5 +116,6 @@ async function updateSingleCellTotal(sheets, { spreadsheetId, sheetName, col, st
 
 module.exports = {
     parseSheetTimeFraction,
+    formatDurationString,
     updateSingleCellTotal,
 };

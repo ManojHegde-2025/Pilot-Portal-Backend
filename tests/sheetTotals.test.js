@@ -4,7 +4,7 @@ const { google } = require('googleapis');
 
 const FlightLogs = require('../models/flightLogsModel');
 const { createFlightLog } = require('../controllers/flightLogController');
-const { parseSheetTimeFraction, updateSingleCellTotal } = require('../utils/sheetTotals');
+const { parseSheetTimeFraction, formatDurationString, updateSingleCellTotal } = require('../utils/sheetTotals');
 
 function createMockSheets(initialGetValues = []) {
     const calls = {
@@ -54,6 +54,13 @@ test('parseSheetTimeFraction handles numbers, time strings, and empty values', (
     assert.equal(parseSheetTimeFraction('invalid'), 0);
 });
 
+test('formatDurationString converts day fractions to HH:MM:SS including >24h totals', () => {
+    assert.equal(formatDurationString(0), '00:00:00');
+    assert.equal(formatDurationString(325 / 86400), '00:05:25');
+    assert.equal(formatDurationString(1122 / 86400), '00:18:42');
+    assert.equal(formatDurationString(90061 / 86400), '25:01:01');
+});
+
 test('updateSingleCellTotal initializes empty cell when sheet has no existing totals', async () => {
     const { sheets, calls } = createMockSheets([]);
     const added = 120 / 86400;
@@ -72,7 +79,7 @@ test('updateSingleCellTotal initializes empty cell when sheet has no existing to
     assert.equal(calls.get[0].valueRenderOption, 'UNFORMATTED_VALUE');
     assert.equal(calls.update.length, 1);
     assert.equal(calls.update[0].range, 'Vivek!I4');
-    assert.ok(Math.abs(calls.update[0].resource.values[0][0] - added) < 1e-12);
+    assert.equal(calls.update[0].resource.values[0][0], '00:02:00');
     assert.equal(calls.clear.length, 0);
 });
 
@@ -112,7 +119,7 @@ test('updateSingleCellTotal migrates legacy multi-row totals from last row and c
 
     assert.ok(Math.abs(result - (row6 + added)) < 1e-12);
     assert.equal(calls.update[0].range, 'Vivek!D4');
-    assert.ok(Math.abs(calls.update[0].resource.values[0][0] - (row6 + added)) < 1e-12);
+    assert.equal(calls.update[0].resource.values[0][0], '00:19:42');
     assert.equal(calls.clear.length, 1);
     assert.equal(calls.clear[0].range, 'Vivek!D5:D');
 });
@@ -176,13 +183,13 @@ test('createFlightLog writes single-cell totals to D4/I4 and H2 while keeping co
         assert.equal(calls.append[0].range, 'Vivek!A:C');
         assert.equal(calls.append[0].resource.values[0].length, 3);
         assert.equal(calls.update[0].range, 'Vivek!D4');
-        assert.ok(Math.abs(calls.update[0].resource.values[0][0] - (450 / 86400)) < 1e-12);
+        assert.equal(calls.update[0].resource.values[0][0], '00:07:30');
 
         assert.equal(calls.append[1].range, 'AC-B-01!A:G');
         assert.equal(calls.append[1].resource.values[0].length, 7);
         assert.equal(calls.append[1].resource.values[0][6], '=N(INDIRECT("G"&(ROW()-1))) + 1');
         assert.equal(calls.update[1].range, 'AC-B-01!H2');
-        assert.ok(Math.abs(calls.update[1].resource.values[0][0] - (454 / 86400)) < 1e-12);
+        assert.equal(calls.update[1].resource.values[0][0], '00:07:34');
         assert.equal(calls.clear[0].range, 'AC-B-01!H3:H');
 
         // Multirotor
@@ -214,7 +221,7 @@ test('createFlightLog writes single-cell totals to D4/I4 and H2 while keeping co
         assert.equal(resMulti.statusCode, 200);
         assert.equal(calls.append[0].range, 'Vivek!F:H');
         assert.equal(calls.update[0].range, 'Vivek!I4');
-        assert.ok(Math.abs(calls.update[0].resource.values[0][0] - (75 / 86400)) < 1e-12);
+        assert.equal(calls.update[0].resource.values[0][0], '00:01:15');
         assert.equal(calls.append[1].range, 'AC-B-02!A:G');
         assert.equal(calls.update[1].range, 'AC-B-02!H2');
     } finally {

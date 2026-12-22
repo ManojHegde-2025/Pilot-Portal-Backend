@@ -79,4 +79,6 @@ const flightLogsSchema = new Schema({
     }
 }, {timestamps: true});
 
+flightLogsSchema.index({ flightStatus: 1, createdAt: -1 });
+
 module.exports = mongoose.model('FlightLogs', flightLogsSchema);

@@ -12,6 +12,7 @@ app.use(express.json());
 const flightLogsRoutes = require('./routes/flightLogsRoutes');
 const userRoutes = require('./routes/user')
 const briefRoutes = require('./routes/briefRoutes')
+const pilotStatsRoutes = require('./routes/pilotStatsRoutes')
 
 app.use((req,res,next) => {
     console.log(req.path,req.method)
@@ -25,6 +26,7 @@ app.get('/',(req,res) => {
 app.use('/api/flight-logs', flightLogsRoutes)
 app.use('/api/user',userRoutes)
 app.use('/api/brief',briefRoutes)
+app.use('/api/pilot-stats', pilotStatsRoutes)
 
 const PORT = process.env.PORT || 4000;
 
